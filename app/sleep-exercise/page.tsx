@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { sendLeadToCRM } from '../../lib/crmApi'
 
 type Screen = 'hook' | 'context' | 'exercise' | 'focus' | 'complete' | 'lead'
 
@@ -162,30 +163,19 @@ export default function SleepExercisePage() {
     setError('')
 
     try {
-      const { channel, value } = detectChannel(contact)
-      
-      const payload = {
-        specialist_id: '3a955f0f-d419-46df-bf97-a116d12fadf1',
+      const result = await sendLeadToCRM({
+        name: name || 'Неизвестно',
+        contact: contact,
         mh_segment_code: 'sleep_exercise_converter',
-        contact_channel: channel,
-        contact_value: value,
-        meta: {
-          name: name || 'Неизвестно',
-          score: feelBetter ? 8 : 5,
-          note: `Упражнение: ${feelBetter ? 'помогло' : 'не помогло'}`,
-          source: 'sleep_exercise_mvp'
-        }
-      }
-
-      const res = await fetch('http://localhost:3001/api/public/leads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        score: feelBetter ? 8 : 5,
+        note: `Упражнение: ${feelBetter ? 'помогло' : 'не помогло'}`
       })
 
-      if (!res.ok) throw new Error('CRM error')
-      
-      router.push('/thanks')
+      if (result) {
+        router.push('/thanks')
+      } else {
+        setError('Не удалось отправить. Попробуйте ещё раз.')
+      }
     } catch {
       setError('Что-то пошло не так. Попробуйте ещё раз.')
     } finally {
@@ -253,7 +243,7 @@ export default function SleepExercisePage() {
       {screen === 'exercise' && (
         <div className="flex flex-col items-center animate-fade-in">
           <p className="text-gray-500 mb-4">
-            Цикл {currentCycle} из {TOTAL_CYCLES}
+            Цикл {Math.min(currentCycle, TOTAL_CYCLES)} из {TOTAL_CYCLES}
           </p>
           
           {/* Анимированный круг */}
@@ -436,21 +426,4 @@ export default function SleepExercisePage() {
       `}</style>
     </div>
   )
-}
-
-// Вспомогательная функция для определения канала контакта
-function detectChannel(contact: string): { channel: string; value: string } {
-  const lower = contact.toLowerCase().trim()
-  
-  if (lower.startsWith('@') || lower.includes('telegram')) {
-    return { channel: 'telegram', value: contact.trim() }
-  }
-  if (lower.includes('@')) {
-    return { channel: 'email', value: contact.trim() }
-  }
-  if (/^[\d\s\-\+\(\)]+$/.test(lower)) {
-    return { channel: 'phone', value: contact.replace(/\s/g, '') }
-  }
-  
-  return { channel: 'in_app', value: contact.trim() }
 }
