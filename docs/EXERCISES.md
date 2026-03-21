@@ -119,10 +119,10 @@ Each exercise follows a consistent 6-screen flow designed to maximize conversion
 
 ---
 
-### 2. Rewoga (Grounding) 📋 Planned
+### 2. Anxiety (Grounding) 📋 Planned
 
-**Slug:** `/rewoga-exercise`  
-**Segment:** `rewoga_converter`
+**Slug:** `/anxiety-exercise`  
+**Segment:** `anxiety_converter`
 
 **Pattern:** 5-4-3-2-1 Grounding
 

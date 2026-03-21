@@ -39,7 +39,7 @@ Phase 4: Product      ───────────────────�
 
 ### 2.1 Exercise Library Expansion
 - [ ] Add 5 new exercises:
-  - [ ] Rewoga (5-4-3-2-1 grounding)
+- [ ] Anxiety (5-4-3-2-1 grounding)
   - [ ] Focus (Pomodoro)
   - [ ] Procrastination (2-minute rule)
   - [ ] Relations (I-messages)
