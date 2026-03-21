@@ -1,8 +1,16 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
-import { sendLeadToCRM } from '../../lib/crmApi'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { sendLeadToCRM, IssueType } from '../../lib/crmApi'
+import { 
+  getSessionId, 
+  parseUTMs, 
+  getDeviceInfo, 
+  logEvent,
+  useTimeOnPage,
+  EXERCISE_CONFIG 
+} from '../../lib/analytics'
 
 type Screen = 'hook' | 'context' | 'exercise' | 'focus' | 'complete' | 'lead'
 
@@ -15,9 +23,18 @@ const BREATH_CYCLE = {
 
 const TOTAL_CYCLES = 6
 
+// Конфиг для сна
+const SLEEP_CONFIG = EXERCISE_CONFIG.sleep
+
 export default function SleepExercisePage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const timeOnPage = useTimeOnPage()
+  
+  // Состояние экрана
   const [screen, setScreen] = useState<Screen>('hook')
+  
+  // Состояние дыхания
   const [isInhaling, setIsInhaling] = useState(false)
   const [isExhaling, setIsExhaling] = useState(false)
   const [isHolding, setIsHolding] = useState(false)
@@ -34,13 +51,71 @@ export default function SleepExercisePage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  // UTM параметры из URL
+  const utms = useMemo(() => parseUTMs(searchParams.toString()), [searchParams])
+  
+  // Время начала (для замера времени на странице)
+  const [pageStartTime] = useState(() => Date.now())
+
+  // Логирование события начала упражнения
+  const logExerciseStarted = useCallback(() => {
+    logEvent({
+      name: 'exercise_started',
+      exercise_code: SLEEP_CONFIG.exercise_code,
+      issue_type: SLEEP_CONFIG.issue_type,
+      source: utms.utm_source,
+      campaign_id: utms.campaign_id,
+      time_on_page: Math.floor((Date.now() - pageStartTime) / 1000),
+    })
+  }, [utms, pageStartTime])
+
+  // Логирование завершения упражнения
+  const logExerciseCompleted = useCallback(() => {
+    logEvent({
+      name: 'exercise_completed',
+      exercise_code: SLEEP_CONFIG.exercise_code,
+      issue_type: SLEEP_CONFIG.issue_type,
+      source: utms.utm_source,
+      campaign_id: utms.campaign_id,
+      time_on_page: Math.floor((Date.now() - pageStartTime) / 1000),
+    })
+  }, [utms, pageStartTime])
+
+  // Логирование открытия формы лида
+  const logLeadFormOpened = useCallback(() => {
+    logEvent({
+      name: 'lead_form_opened',
+      exercise_code: SLEEP_CONFIG.exercise_code,
+      issue_type: SLEEP_CONFIG.issue_type,
+      source: utms.utm_source,
+      campaign_id: utms.campaign_id,
+    })
+  }, [utms])
+
+  // Логирование отправки лида
+  const logLeadSubmitted = useCallback(() => {
+    logEvent({
+      name: 'lead_submitted',
+      exercise_code: SLEEP_CONFIG.exercise_code,
+      issue_type: SLEEP_CONFIG.issue_type,
+      source: utms.utm_source,
+      campaign_id: utms.campaign_id,
+    })
+  }, [utms])
+
+  // Инициализация - запуск сессии
+  useEffect(() => {
+    getSessionId()
+  }, [])
+
   // Запуск упражнения
   const startExercise = useCallback(() => {
     setCurrentCycle(1)
     setPhase('inhale')
     setSecondsLeft(BREATH_CYCLE.inhale)
     setScreen('exercise')
-  }, [])
+    logExerciseStarted()
+  }, [logExerciseStarted])
 
   // Таймер дыхания — счет: вдох 1-2-3-4, пауза 1-2, выдох 6-5-4-3-2-1
   useEffect(() => {
@@ -64,6 +139,7 @@ export default function SleepExercisePage() {
             // Завершение цикла
             if (currentCycle >= TOTAL_CYCLES) {
               clearInterval(timer)
+              logExerciseCompleted()
               setScreen('focus')
               return 0
             }
@@ -79,37 +155,32 @@ export default function SleepExercisePage() {
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [screen, phase, currentCycle])
+  }, [screen, phase, currentCycle, logExerciseCompleted])
 
-  // Форматирование отображения секунд — правильный счет
+  // Форматирование отображения секунд
   const displaySeconds = (): number => {
     if (phase === 'inhale') {
-      // Вдох: 1, 2, 3, 4 (прямой)
       return BREATH_CYCLE.inhale - secondsLeft + 1
     } else if (phase === 'hold') {
-      // Пауза: 1, 2
       return BREATH_CYCLE.hold - secondsLeft + 1
     } else {
-      // Выдох: 6, 5, 4, 3, 2, 1 (обратный)
       return secondsLeft
     }
   }
 
-  // Анимация круга — плавная и синхронная (4с вдох, 2с пауза, 6с выдох)
+  // Анимация круга
   useEffect(() => {
     if (screen !== 'exercise') return
     
     let animation: number
     let startTime: number | null = null
     
-    // Продолжительность фазы в мс
     const duration = phase === 'inhale' 
       ? BREATH_CYCLE.inhale * 1000 
       : phase === 'hold' 
         ? BREATH_CYCLE.hold * 1000 
         : BREATH_CYCLE.exhale * 1000
     
-    // Начальное и конечное значение scale
     const startScale = phase === 'inhale' ? 0.6 : 1
     const endScale = phase === 'exhale' ? 0.6 : 1
     
@@ -118,7 +189,6 @@ export default function SleepExercisePage() {
       const elapsed = timestamp - startTime
       const progress = Math.min(elapsed / duration, 1)
       
-      // Easing функция для плавности
       const eased = easeInOutCubic(progress)
       const currentScale = startScale + (endScale - startScale) * eased
       
@@ -133,7 +203,6 @@ export default function SleepExercisePage() {
     return () => cancelAnimationFrame(animation)
   }, [screen, phase])
 
-  // Easing функция
   const easeInOutCubic = (t: number): number => {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
   }
@@ -156,6 +225,13 @@ export default function SleepExercisePage() {
     return () => clearInterval(timer)
   }, [screen])
 
+  // Очистка PII данных формы
+  const clearFormData = useCallback(() => {
+    setName('')
+    setContact('')
+    setError('')
+  }, [])
+
   // Отправка лида
   const handleSubmitLead = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -166,12 +242,21 @@ export default function SleepExercisePage() {
       const result = await sendLeadToCRM({
         name: name || 'Неизвестно',
         contact: contact,
-        mh_segment_code: 'sleep_exercise_converter',
+        mh_segment_code: SLEEP_CONFIG.exercise_code,
+        issue_type: SLEEP_CONFIG.issue_type as IssueType,
         score: feelBetter ? 8 : 5,
-        note: `Упражнение: ${feelBetter ? 'помогло' : 'не помогло'}`
+        note: `Упражнение: ${feelBetter ? 'помогло' : 'не помогло'}. Время на странице: ${Math.floor((Date.now() - pageStartTime) / 1000)} сек.`,
+        source: utms.utm_source || 'organic',
+        campaign_id: utms.campaign_id,
+        utm_source: utms.utm_source,
+        utm_medium: utms.utm_medium,
+        utm_campaign: utms.utm_campaign,
       })
 
       if (result) {
+        logLeadSubmitted()
+        // Очищаем PII после успешной отправки
+        clearFormData()
         router.push('/thanks')
       } else {
         setError('Не удалось отправить. Попробуйте ещё раз.')
@@ -181,6 +266,12 @@ export default function SleepExercisePage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  // Обработчик перехода на экран лида
+  const handleGoToLead = () => {
+    logLeadFormOpened()
+    setScreen('lead')
   }
 
   return (
@@ -347,7 +438,7 @@ export default function SleepExercisePage() {
             <div className="mt-8 animate-fade-in">
               {feelBetter ? (
                 <button
-                  onClick={() => setScreen('lead')}
+                  onClick={handleGoToLead}
                   className="px-8 py-4 bg-black text-white text-lg rounded-xl hover:bg-gray-800 transition-colors"
                 >
                   Отлично! Получить помощь →
