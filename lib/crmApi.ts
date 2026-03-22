@@ -3,7 +3,9 @@
  * Sends leads to Mini CRM via /api/public/leads
  */
 
-const CRM_API_URL = process.env.NEXT_PUBLIC_CRM_API_URL || 'http://localhost:3001/api/public/leads'
+// Используем прокси на фронтенде для rate limiting
+// В продакшне это будет работать через Vercel API
+const CRM_API_URL = process.env.NEXT_PUBLIC_CRM_API_URL || '/api/public/leads'
 
 // Твой specialist_id в Mini CRM
 const DEFAULT_SPECIALIST_ID = '3a955f0f-d419-46df-bf97-a116d12fadf1'

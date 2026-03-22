@@ -25,6 +25,7 @@ export default function LeadPage() {
       name,
       contact,
       mh_segment_code: segment,
+      issue_type: 'sleep',
       score,
       note
     })
