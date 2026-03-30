@@ -10,6 +10,44 @@ const CRM_API_URL = process.env.NEXT_PUBLIC_CRM_API_URL || '/api/public/leads'
 // Твой specialist_id в Mini CRM
 const DEFAULT_SPECIALIST_ID = '3a955f0f-d419-46df-bf97-a116d12fadf1'
 
+// mini-mh/lib/crmApi.ts
+
+const CRM_BACKEND_URL = process.env.NEXT_PUBLIC_CRM_API_URL || 'http://localhost:3001';
+
+export type CreateLeadPayload = {
+  name: string;
+  phone?: string;
+  email?: string;
+  source?: string;
+  comment?: string;
+};
+
+export type LeadDto = {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  source?: string | null;
+  comment?: string | null;
+  createdAt: string;
+};
+
+export async function createLead(payload: CreateLeadPayload): Promise<LeadDto> {
+  const res = await fetch(`${CRM_BACKEND_URL}/api/public/leads`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Failed to create lead: ${res.status} ${text}`);
+  }
+
+  return res.json();
+}
 // ============================================
 // Types
 // ============================================

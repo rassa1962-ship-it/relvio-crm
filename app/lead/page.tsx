@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { sendLeadToCRM } from '../../lib/crmApi'
+import { sendLead } from '../../lib/leadApi'
 
 export default function LeadPage() {
   const router = useRouter()
@@ -21,7 +21,7 @@ export default function LeadPage() {
     setLoading(true)
     setError('')
 
-    const result = await sendLeadToCRM({
+    const result = await sendLead({
       name,
       contact,
       mh_segment_code: segment,
@@ -32,7 +32,7 @@ export default function LeadPage() {
 
     setLoading(false)
 
-    if (result) {
+    if (result.lead) {
       router.push('/thanks')
     } else {
       setError('Что-то пошло не так. Попробуйте ещё раз.')

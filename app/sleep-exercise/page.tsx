@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { sendLeadToCRM, IssueType } from '../../lib/crmApi'
+import { sendLead } from '../../lib/leadApi'
 import { 
   getSessionId, 
   parseUTMs, 
@@ -239,11 +239,11 @@ export default function SleepExercisePage() {
     setError('')
 
     try {
-      const result = await sendLeadToCRM({
+      const result = await sendLead({
         name: name || 'Неизвестно',
         contact: contact,
         mh_segment_code: SLEEP_CONFIG.exercise_code,
-        issue_type: SLEEP_CONFIG.issue_type as IssueType,
+        issue_type: SLEEP_CONFIG.issue_type,
         score: feelBetter ? 8 : 5,
         note: `Упражнение: ${feelBetter ? 'помогло' : 'не помогло'}. Время на странице: ${Math.floor((Date.now() - pageStartTime) / 1000)} сек.`,
         source: utms.utm_source || 'organic',
@@ -253,7 +253,7 @@ export default function SleepExercisePage() {
         utm_campaign: utms.utm_campaign,
       })
 
-      if (result) {
+      if (result.lead) {
         logLeadSubmitted()
         // Очищаем PII после успешной отправки
         clearFormData()
